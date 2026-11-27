@@ -64,6 +64,19 @@ def test_other_sites_and_hosts_are_refused(app):
     assert call(app, "GET", "/", key=None, host="rebind.example.com")[0] == 403
 
 
+def test_a_refused_request_with_a_body_still_gets_its_answer(app):
+    """A Windows test job, 2026-11-27: a refused POST failed with WinError
+    10053 instead of its 403. The server answered without reading the request body, and a
+    connection closed with unread data is reset, so the caller can lose the answer. A
+    refusal now reads the body first."""
+    big = {"pad": "x" * 2_000_000}
+    for kw, want in (({"origin": "https://evil.example.com"}, 403), ({"key": "wrong"}, 403),
+                     ({"ctype": "text/plain"}, 400)):
+        for _ in range(3):
+            assert call(app, "POST", "/api/history/clear", big, **kw)[0] == want, kw
+    assert call(app, "POST", "/not-an-api", big)[0] == 404
+
+
 def test_run_commit_and_history(app):
     code, r = call(app, "POST", "/api/run", {"config": settings()})
     assert code == 200

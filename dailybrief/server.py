@@ -122,13 +122,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return False
         return True
 
-    def _body(self) -> Any:
+    def _read_body(self) -> Optional[bytes]:
+        """Reads the whole request body, or None when it is too large or its length is
+        unreadable. Every POST reads it before any answer, refusals included: a connection
+        closed with unread data is reset, and the caller can lose the answer (seen on
+        Windows as WinError 10053)."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY:
+            self.close_connection = True
+            return None
+        return self.rfile.read(length) if length else b""
+
+    def _body(self, raw: Optional[bytes]) -> Any:
         if "application/json" not in self.headers.get("Content-Type", ""):
             raise ValueError("Send JSON.")
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY:
+        if raw is None:
             raise ValueError("Request is too large.")
-        return E.json_loads(self.rfile.read(length) or b"{}")
+        return E.json_loads(raw or b"{}")
 
     # ------------------------------------------------------------ routes
     def do_GET(self) -> None:  # noqa: N802
@@ -165,13 +178,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = urlsplit(self.path).path
+        raw = self._read_body()
         if not path.startswith("/api/"):
             self.send_error(404)
             return
         if not self._guard():
             return
         try:
-            body = self._body()
+            body = self._body(raw)
         except ValueError as exc:
             self._json(400, {"error": str(exc)})
             return

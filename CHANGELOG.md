@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.4 (2026-11-27)
+
+- The desktop app's server reads a request's body before it answers, refusals
+  included. It used to refuse some requests (another site, a wrong app key, a
+  body that is not JSON) without reading the body, and a connection closed with
+  unread data is reset, so the caller could get a broken connection instead of
+  the refusal. A Windows test job met this on 2026-11-27 (WinError 10053).
+
 ## 0.16.3 (2026-11-27)
 
 - The workflow that publishes the site and its backup collection no longer fails
