@@ -41,14 +41,11 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=GitHub Pages is off::Turn it on in Settings > Pages > Source: GitHub Actions, then run this workflow again."
           fi
-  deploy:
+  build:
     needs: check
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -76,5 +73,25 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: app
+  deploy:
+    # Publishing runs as a job of its own, as in GitHub's own Pages workflow. GitHub can take
+    # a moment to list a new upload, and deploy-pages stops at once when it is not listed
+    # yet ("No artifacts named github-pages were found": 5 of 56 runs from 2026-11-07 to
+    # 11-27, each under a second after the upload). If that still happens, it waits and
+    # tries once more, so a slow listing no longer fails the run.
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
+    steps:
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait for GitHub to list the upload
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: again
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5

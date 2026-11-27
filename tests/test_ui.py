@@ -1245,7 +1245,11 @@ def test_countdown_ideas_and_saved_countdowns_never_double_up(browser, http_app)
     page.check("#ideachk-federal-retirement")
     page.fill("#ideadate-federal-retirement", "2099-12-31")
     page.dispatch_event("#ideadate-federal-retirement", "change")
-    assert sorted(cds()) == ["Days to Federal Benefits Open Season", "Days to retirement"], cds()
+    # Ticked again, the idea is rebuilt from today's date: during Open Season (mid November to
+    # mid December) it reads "Days left in ...", so this check failed when run on 2026-11-27.
+    got = cds()
+    assert len(got) == 2 and "Days to retirement" in got, got
+    assert set(got) - {"Days to retirement"} <= {"Days to Federal Benefits Open Season", "Days left in Federal Benefits Open Season"}, got
     assert errors == []
     ctx.close()
 

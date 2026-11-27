@@ -190,6 +190,24 @@ def test_run_does_not_send_a_brief_that_fails_its_check(tmp_path, monkeypatch):
     assert store.load_ledger()["sent_dates"] == []
 
 
+def test_pages_publishing_waits_for_github_to_list_the_upload():
+    """From 2026-11-21 to 11-27, 5 Pages runs (of 56 since 11-07) failed at deploy-pages with "No
+    artifacts named github-pages were found", under a second after the upload had succeeded in
+    the same job.
+    Publishing now runs as a job of its own after the upload, and tries once more after a
+    wait if GitHub still had not listed the upload."""
+    wf = (ROOT / ".github" / "workflows" / "pages.yml").read_text()
+    build = wf[wf.index("\n  build:\n"):wf.index("\n  deploy:\n")]
+    deploy = wf[wf.index("\n  deploy:\n"):]
+    assert "actions/upload-pages-artifact@v5" in build and "deploy-pages" not in build
+    assert "needs: build" in deploy and "name: github-pages" in deploy and "upload-pages-artifact" not in deploy
+    first, wait, again = deploy.split("      - ")[1:4]
+    assert first.startswith("id: deployment") and "continue-on-error: true" in first and "actions/deploy-pages@v5" in first
+    assert "steps.deployment.outcome == 'failure'" in wait and "sleep 30" in wait
+    assert again.startswith("id: again") and "steps.deployment.outcome == 'failure'" in again and "actions/deploy-pages@v5" in again
+    assert "steps.deployment.outputs.page_url || steps.again.outputs.page_url" in deploy
+
+
 def test_pages_workflow_rebuilds_the_backup_collection_on_a_schedule():
     wf = (ROOT / ".github" / "workflows" / "pages.yml").read_text()
     assert '- cron: "23 */4 * * *"' in wf, "every four hours"

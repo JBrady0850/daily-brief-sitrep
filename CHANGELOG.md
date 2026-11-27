@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.3 (2026-11-27)
+
+- The workflow that publishes the site and its backup collection no longer fails
+  at random. From November 21 to 27, 5 of its runs stopped at the publish step
+  with "No artifacts named github-pages were found", under a second after the
+  upload of the same run had succeeded: GitHub had not listed the new upload
+  yet. Publishing now runs as a job of its own after the upload, as in GitHub's
+  own Pages workflow, and if the upload is still not listed it waits 30 seconds
+  and tries once more. Each of those failures sent the repository owner a
+  failure notice; the site itself kept the previous run's copy.
+- A browser test no longer fails during Federal Benefits Open Season, when the
+  ticked idea's countdown reads "Days left in" instead of "Days to".
+
 ## 0.16.2 (2026-11-08)
 
 - Story cards in the brief now fit a phone screen, so every story reads in
